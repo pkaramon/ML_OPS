@@ -221,6 +221,7 @@ __marimo__/
 
 # Course-specific
 hw01/model/
+lab06/langtest_data.csv
 
 # macOS
 .DS_Store
