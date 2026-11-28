@@ -222,6 +222,9 @@ __marimo__/
 # Course-specific
 hw01/model/
 lab06/langtest_data.csv
+lab07/*.onnx
+lab07/*.onnx.data
+lab07/trace.json
 
 # macOS
 .DS_Store
