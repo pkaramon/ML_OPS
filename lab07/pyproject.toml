@@ -13,6 +13,7 @@ dependencies = [
     "onnxruntime>=1.32",
     # the ONNX exporter in PyTorch builds the graph with onnxscript
     "onnxscript>=0.7",
+    "pandas>=3.1.1",
     "ruff",
     "torch>=2.15",
     "transformers>=5.5",
