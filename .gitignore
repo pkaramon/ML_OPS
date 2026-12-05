@@ -225,6 +225,7 @@ lab06/langtest_data.csv
 lab07/*.onnx
 lab07/*.onnx.data
 lab07/trace.json
+lab08/monitoring_workspace/
 
 # macOS
 .DS_Store
