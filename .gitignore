@@ -226,6 +226,7 @@ lab07/*.onnx
 lab07/*.onnx.data
 lab07/trace.json
 lab08/monitoring_workspace/
+lab09/app/data/
 
 # macOS
 .DS_Store
