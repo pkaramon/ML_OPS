@@ -17,3 +17,9 @@ variable "repository_description" {
   type        = string
   default     = "Repository managed by Terraform"
 }
+
+variable "publicly_visible" {
+  description = "Whether the repository should be publicly visible or private"
+  type        = bool
+  default     = false
+}
