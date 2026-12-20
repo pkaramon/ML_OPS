@@ -16,7 +16,7 @@ data "aws_iam_policy_document" "replication" {
   statement {
     effect    = "Allow"
     actions   = ["s3:GetReplicationConfiguration", "s3:ListBucket"]
-    resources = [aws_s3_bucket.s3_us_east_1.arn]
+    resources = [module.s3_us_east_1.bucket_arn]
   }
 
   statement {
@@ -26,13 +26,13 @@ data "aws_iam_policy_document" "replication" {
       "s3:GetObjectVersionAcl",
       "s3:GetObjectVersionTagging",
     ]
-    resources = ["${aws_s3_bucket.s3_us_east_1.arn}/*"]
+    resources = ["${module.s3_us_east_1.bucket_arn}/*"]
   }
 
   statement {
     effect    = "Allow"
     actions   = ["s3:ReplicateObject", "s3:ReplicateDelete", "s3:ReplicateTags"]
-    resources = ["${aws_s3_bucket.s3_us_west_2.arn}/*"]
+    resources = ["${module.s3_us_west_2.bucket_arn}/*"]
   }
 }
 
@@ -61,12 +61,12 @@ resource "aws_s3_bucket_replication_configuration" "s3_us_east_1" {
   count = var.enable_replication ? 1 : 0
 
   depends_on = [
-    aws_s3_bucket_versioning.s3_us_east_1,
-    aws_s3_bucket_versioning.s3_us_west_2,
+    module.s3_us_east_1,
+    module.s3_us_west_2,
   ]
 
   role   = aws_iam_role.replication[0].arn
-  bucket = aws_s3_bucket.s3_us_east_1.id
+  bucket = module.s3_us_east_1.bucket_id
 
   rule {
     id     = "replicate-to-${var.regions[1]}"
@@ -79,7 +79,7 @@ resource "aws_s3_bucket_replication_configuration" "s3_us_east_1" {
     }
 
     destination {
-      bucket = aws_s3_bucket.s3_us_west_2.arn
+      bucket = module.s3_us_west_2.bucket_arn
     }
   }
 }
