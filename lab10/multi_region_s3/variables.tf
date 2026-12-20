@@ -1,0 +1,16 @@
+# variables.tf
+
+variable "regions" {
+  type    = list(string)
+  default = ["us-east-1", "us-west-2"]
+}
+
+variable "bucket_name_prefix" {
+  type    = string
+  default = "pkaramon-lab10-multi-region-s3"
+}
+
+variable "enable_replication" {
+  type    = bool
+  default = true
+}
