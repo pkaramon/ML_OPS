@@ -4,97 +4,118 @@ on: workflow_dispatch
 
 # given: workflow-level env vars (see "Workflow contexts" below)
 env:
- AWS_REGION: us-east-1
- ECR_REPOSITORY: sentiment-app-onnx  # must match the repository created in Exercise 1
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: sentiment-app-onnx  # must match the repository created in Exercise 1
 
 defaults:
- run:
-   working-directory: lab11
+  run:
+    working-directory: lab11
 
 jobs:
- integration:
-   name: checks_and_tests
-   runs-on: ubuntu-latest
-   steps:
-     - name: Show run info
-       working-directory: .
-       run: |
-        echo "SHA: ${{ github.sha }}"
-        echo "Run ID: ${{ github.run_id }}"
+  integration:
+    name: checks_and_tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show run info
+        working-directory: .
+        run: |
+          echo "SHA: ${{ github.sha }}"
+          echo "Run ID: ${{ github.run_id }}"
 
-     - name: Show region
-       working-directory: .
-       run: echo "Deploying to ${{ env.AWS_REGION }}"
+      - name: Show region
+        working-directory: .
+        run: echo "Deploying to ${{ env.AWS_REGION }}"
 
-     - name: Checkout code repo
-       # given: checks out your repository code so the workflow can access it
-       uses: actions/checkout@v7
+      - name: Checkout code repo
+        # given: checks out your repository code so the workflow can access it
+        uses: actions/checkout@v7
 
-     - name: Setup uv
-       uses: astral-sh/setup-uv@v10.4.2
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.4.2
 
-     - name: Install dependencies
-       run: uv sync --group integration
+      - name: Install dependencies
+        run: uv sync --group integration
 
-     - name: Run ruff check
-       run: uv run ruff check .
+      - name: Run ruff check
+        run: uv run ruff check .
 
-     - name: Run pytest
-       run: uv run pytest tests/
+      - name: Run pytest
+        run: uv run pytest tests/
 
- deployment:
-  name: deploy_to_lambda
-  runs-on: ubuntu-latest
-  needs: integration
-  steps:
+  deployment:
+    name: deploy_to_lambda
+    runs-on: ubuntu-latest
+    needs: integration
+    steps:
       # Pulls your repo onto the runner so later steps see `pyproject.toml`, `Dockerfile`, scripts.
-    - name: Checkout code repo
-      uses: actions/checkout@v7
+      - name: Checkout code repo
+        uses: actions/checkout@v7
 
       # Reads the secrets you saved in step 6 of Exercise 1 and exports them as env vars so every later AWS call (`aws ...`, `docker push` to ECR, `sam deploy`) is authenticated.
-    - name: Configure AWS credentials
-      uses: aws-actions/configure-aws-credentials@v6
-      with:
-        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        aws-region: ${{ env.AWS_REGION }}
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
 
       # Installs the `uv` binary on the runner (runners are blank Ubuntu by default).
-    - name: Setup uv
-      uses: astral-sh/setup-uv@v10.4.2
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.4.2
 
       # pulls `transformers`, `torch`, `onnx`, `onnxscript`, `huggingface_hub` (heavy, only needed for the build phase, not for the Lambda image).
-    - name: Install deployment dependencies
-      run: uv sync --group deployment
+      - name: Install deployment dependencies
+        run: uv sync --group deployment
 
       # Runs `prepare_model_from_hf.py`, downloads the HF weights into `model/zeroshot/`.
-    - name: Prepare model from HuggingFace Hub
-      run: uv run python -m src.scripts.prepare_model_from_hf
+      - name: Prepare model from HuggingFace Hub
+        run: uv run python -m src.scripts.prepare_model_from_hf
 
       # Runs `export_zeroshot_to_onnx.py`, converts the model to `model/onnx/zeroshot.onnx` and copies the fast tokenizer next to it.
       # `Dockerfile` will these files `COPY` into the Lambda image.
-    - name: Export model to ONNX
-      run: uv run python -m src.scripts.export_zeroshot_to_onnx
+      - name: Export model to ONNX
+        run: uv run python -m src.scripts.export_zeroshot_to_onnx
 
       # `aws-actions/amazon-ecr-login@v2` does `docker login` for your private ECR registry. `
       # id: login-ecr` lets later steps reference its output (`steps.login-ecr.outputs.registry`).
-    - name: Login to ECR
-      id: login-ecr
-      uses: aws-actions/amazon-ecr-login@v2
-      with:
-        mask-password: 'true'
+      - name: Login to ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+        with:
+          mask-password: 'true'
 
       # The `env:` block defines variables used inside `run:`:
       # `REGISTRY` (ECR host from the login step),
       # `REPOSITORY` (the workflow-level `ECR_REPOSITORY`),
       # `IMAGE_TAG` (`github.sha`, so each commit gets its own immutable tag).
       # `docker build` then `docker tag` then `docker push` ships the image to ECR.
-    - name: Build and Push Docker image
-      env:
-        REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-        REPOSITORY: ${{ env.ECR_REPOSITORY }}
-        IMAGE_TAG: ${{ github.sha }}
-      run: |
-        docker build --provenance=false -t $REPOSITORY:$IMAGE_TAG .
-        docker tag $REPOSITORY:$IMAGE_TAG $REGISTRY/$REPOSITORY:$IMAGE_TAG
-        docker push $REGISTRY/$REPOSITORY:$IMAGE_TAG
+      - name: Build and Push Docker image
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REPOSITORY: ${{ env.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build --provenance=false -t $REPOSITORY:$IMAGE_TAG .
+          docker tag $REPOSITORY:$IMAGE_TAG $REGISTRY/$REPOSITORY:$IMAGE_TAG
+          docker push $REGISTRY/$REPOSITORY:$IMAGE_TAG
+
+      - name: Delete stack if in rollback state
+        run: bash scripts/recover_rollback.sh
+        env:
+          STACK_NAME: sentiment-app-stack
+          AWS_REGION: ${{ env.AWS_REGION }}
+
+      - name: Resolve Lambda role ARN from name
+        id: lambda_role
+        run: bash scripts/resolve_lambda_role.sh
+        env:
+          ROLE_NAME: lab11-lambda-role
+
+      - name: Deploy with AWS SAM
+        run: bash scripts/sam_deploy.sh
+        env:
+          STACK_NAME: sentiment-app-stack
+          AWS_REGION: ${{ env.AWS_REGION }}
+          IMAGE_REPOSITORY: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+          IMAGE_URI: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          LAMBDA_ROLE_ARN: ${{ steps.lambda_role.outputs.role_arn }}
