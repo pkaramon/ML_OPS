@@ -1,5 +1,7 @@
 ## Lab 11 - Deployment & CI/CD
 
+**[Report](report/report.md)**
+
 This lab focuses on deployment of ML models and building continuous integration (CI)
 and continuous deployment (CD) pipelines for that purpose. Those operations allow safe,
 automated and efficient updates of models to production environment.
